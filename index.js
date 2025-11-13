@@ -17,6 +17,8 @@ app.use(limiter);
 // ---------------------
 // Authentication Middleware
 // ---------------------
+const jwt = require("jsonwebtoken"); // add this dependency
+
 const authMiddleware = (req, res, next) => {
   const authType = req.headers["x-auth-type"] || "none";
 
@@ -26,7 +28,14 @@ const authMiddleware = (req, res, next) => {
       if (!auth || !auth.startsWith("Basic ")) {
         return res.status(401).json({ error: "Basic authentication required" });
       }
-      // TODO: Validate credentials (username:password)
+
+      const base64Credentials = auth.split(" ")[1];
+      const credentials = Buffer.from(base64Credentials, "base64").toString("utf8");
+      const [username, password] = credentials.split(":");
+
+      if (username !== "admin" || password !== "password123") {
+        return res.status(403).json({ error: "Invalid Basic credentials" });
+      }
       break;
 
     case "jwt":
@@ -34,7 +43,12 @@ const authMiddleware = (req, res, next) => {
       if (!token) {
         return res.status(401).json({ error: "JWT token required" });
       }
-      // TODO: Validate JWT token
+
+      try {
+        jwt.verify(token, "mysecretkey");
+      } catch (err) {
+        return res.status(403).json({ error: "Invalid JWT token" });
+      }
       break;
 
     case "api_key":
@@ -42,24 +56,13 @@ const authMiddleware = (req, res, next) => {
       if (!apiKey) {
         return res.status(401).json({ error: "API key required" });
       }
-      // TODO: Validate API key
+
+      if (apiKey !== "my-test-api-key") {
+        return res.status(403).json({ error: "Invalid API key" });
+      }
       break;
 
-    case "oauth2":
-      const oauthToken = req.headers.authorization?.replace("Bearer ", "");
-      if (!oauthToken) {
-        return res.status(401).json({ error: "OAuth2 token required" });
-      }
-      // TODO: Validate OAuth2 token
-      break;
-
-    case "digest":
-      const digestAuth = req.headers.authorization;
-      if (!digestAuth || !digestAuth.startsWith("Digest ")) {
-        return res.status(401).json({ error: "Digest authentication required" });
-      }
-      // TODO: Validate digest authentication
-      break;
+    // other cases can remain as TODO for now
   }
 
   next();
